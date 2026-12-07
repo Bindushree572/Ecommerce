@@ -1,0 +1,229 @@
+/* ============================================================
+   Product detail page: Times New Roman text and numbers
+   (image size is NOT touched here)
+   ============================================================ */
+
+/* The variable lives on the areas below; "*" is used because index.css has "* { font-family: Arial }" */
+.detail-layout,
+.back-link,
+.related-title {
+  --text-font: 'Times New Roman', Times, 'Liberation Serif', serif;
+}
+
+.detail-layout *,
+.back-link,
+.related-title {
+  font-family: var(--text-font);
+}
+
+/* Every number: bold, digits on one line, equal widths */
+.detail-layout .num,
+.detail-layout .detail-price {
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 700;
+}
+
+/* ---------- Back link ---------- */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #4338ca;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Card around image + info ---------- */
+.detail-layout {
+  border: 1px solid #eef0f6;
+  border-radius: 18px;
+  box-shadow: 0 6px 22px rgba(15, 23, 42, 0.06);
+}
+
+/* ---------- Name ---------- */
+.detail-info h1 {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #111827;
+}
+
+/* ---------- Review pill ---------- */
+.detail-info .product-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 4px 14px 4px 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 999px;
+  font-size: 17px;
+  line-height: 1.4;
+  color: #92400e;
+}
+
+.detail-info .product-rating .num-soft {
+  font-weight: 500;
+  color: #b45309;
+}
+
+.detail-info .product-rating .stars {
+  display: inline-flex;
+  gap: 1px;
+}
+
+.detail-info .product-rating .star {
+  color: #e5e7eb;
+}
+
+.detail-info .product-rating .star.filled {
+  color: #f59e0b;
+}
+
+/* ---------- Category chip ---------- */
+.detail-info .product-category {
+  display: inline-block;
+  width: fit-content;
+  align-self: flex-start;
+  padding: 4px 13px;
+  background: #eef2ff;
+  color: #4338ca;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---------- Price, stock, description ---------- */
+.detail-info .detail-price {
+  font-size: 38px;
+  color: #111827;
+}
+
+.detail-info .product-stock {
+  font-size: 17px;
+}
+
+.detail-info .stock-in  { color: #15803d; }
+.detail-info .stock-out { color: #b91c1c; font-weight: 700; }
+
+.detail-info .detail-desc {
+  max-width: 62ch;
+  font-size: 18px;
+  line-height: 1.65;
+  color: #4b5563;
+}
+
+/* ---------- Quantity stepper: one rounded group ---------- */
+.detail-info .qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.detail-info .qty-stepper button {
+  width: 42px;
+  height: 44px;
+  border: none;
+  border-radius: 0;
+  background: #f9fafb;
+  color: #374151;
+  font-family: var(--text-font);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.detail-info .qty-stepper button:hover:not(:disabled) {
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.detail-info .qty-stepper .num {
+  min-width: 48px;
+  text-align: center;
+  font-size: 20px;
+  color: #111827;
+}
+
+/* ---------- Buttons: Add to Cart (outlined) + Buy Now (solid) ---------- */
+.detail-info .detail-actions {
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.detail-info .detail-actions .add-to-cart-btn,
+.detail-info .detail-actions .buy-now-btn {
+  height: 44px;
+  padding: 0 28px;
+  border-radius: 10px;
+  font-family: var(--text-font);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, filter 0.15s ease;
+}
+
+.detail-info .detail-actions .add-to-cart-btn {
+  background: #ffffff;
+  color: #4338ca;
+  border: 2px solid #4f46e5;
+  box-shadow: none;
+}
+
+.detail-info .detail-actions .add-to-cart-btn:hover:not(:disabled) {
+  background: #eef2ff;
+  transform: translateY(-1px);
+}
+
+.detail-info .detail-actions .buy-now-btn {
+  border: none;
+  color: #ffffff;
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  box-shadow: 0 8px 18px rgba(79, 70, 229, 0.32);
+}
+
+.detail-info .detail-actions .buy-now-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px rgba(79, 70, 229, 0.4);
+  filter: brightness(1.05);
+}
+
+.detail-info .detail-actions .add-to-cart-btn:disabled,
+.detail-info .detail-actions .buy-now-btn:disabled {
+  background: #e5e7eb;
+  color: #9ca3af;
+  border-color: #e5e7eb;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* ---------- "More in ..." heading ---------- */
+.related-title {
+  margin-top: 36px;
+  font-size: 26px;
+  font-weight: 700;
+  color: #111827;
+}
+
+@media (max-width: 600px) {
+  .detail-info h1 { font-size: 28px; }
+  .detail-info .detail-actions .add-to-cart-btn,
+  .detail-info .detail-actions .buy-now-btn { flex: 1 1 100%; }
+}

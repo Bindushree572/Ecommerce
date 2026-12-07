@@ -1,0 +1,235 @@
+/* ============================================================
+   Products page: Times New Roman text and numbers
+   (no external fonts, image size is NOT touched here)
+   ============================================================ */
+
+/* The font variable lives on the page areas... */
+.product-grid,
+.search-input,
+.filter-bar,
+.pagination-bar {
+  --text-font: 'Times New Roman', Times, 'Liberation Serif', serif;
+}
+
+/* ...and is applied to every element inside them, because index.css has "* { font-family: Arial }",
+   which sets Arial on each element directly, so plain inheritance does not work. */
+.product-grid *,
+.search-input,
+.filter-bar,
+.filter-bar *,
+.pagination-bar,
+.pagination-bar * {
+  font-family: var(--text-font);
+}
+/* ---------- Card ---------- */
+.product-grid .product-card {
+  border: 1px solid #eef0f6;
+  border-radius: 16px;
+  padding: 16px 16px 18px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+/* on hover only the shadow and border colour change: nothing moves */
+.product-grid .product-card:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 10px 24px rgba(79, 70, 229, 0.12);
+}
+
+/* ---------- Name ---------- */
+.product-grid .product-card h3 {
+  margin: 4px 0 6px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Review / rating ---------- */
+.product-grid .product-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin: 0 0 8px;
+  padding: 3px 11px 3px 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 999px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #92400e;
+}
+
+.product-grid .product-rating .num-soft {
+  font-weight: 500;
+  color: #b45309;
+}
+
+.product-grid .product-rating .stars {
+  display: inline-flex;
+  gap: 1px;
+}
+
+.product-grid .product-rating .star {
+  color: #e5e7eb;
+}
+
+.product-grid .product-rating .star.filled {
+  color: #f59e0b;
+}
+
+/* ---------- Category chip ---------- */
+.product-grid .product-category {
+  display: inline-block;
+  width: fit-content;
+  align-self: flex-start;
+  margin: 0 0 8px;
+  padding: 3px 11px;
+  background: #eef2ff;
+  color: #4338ca;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---------- Description (max 2 lines so cards stay even) ---------- */
+.product-grid .product-desc {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #6b7280;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- Price and stock ---------- */
+.product-grid .product-price {
+  margin: 0;
+  font-size: 24px;
+  color: #111827;
+}
+
+.product-grid .product-stock {
+  margin: 2px 0 12px;
+  font-size: 15px;
+  color: #6b7280;
+}
+
+.product-grid .product-stock .num {
+  color: #374151;
+}
+
+/* ---------- Quantity stepper: one rounded group ---------- */
+.product-grid .qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  width: fit-content;
+  margin-top: auto;          /* pushes stepper + button to the bottom, so all buttons line up */
+  margin-bottom: 10px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.product-grid .qty-stepper button {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 0;
+  background: #f9fafb;
+  color: #374151;
+  font-family: var(--text-font);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.product-grid .qty-stepper button:hover:not(:disabled) {
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.product-grid .qty-stepper .num {
+  min-width: 40px;
+  text-align: center;
+  font-size: 18px;
+  color: #111827;
+}
+
+/* ---------- Add to cart ---------- */
+.product-grid .add-to-cart-btn {
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #4f46e5, #6d5ef0);
+  font-family: var(--text-font);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 14px rgba(79, 70, 229, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.product-grid .add-to-cart-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px rgba(79, 70, 229, 0.32);
+  filter: brightness(1.05);
+}
+
+.product-grid .add-to-cart-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.product-grid .add-to-cart-btn:disabled {
+  background: #e5e7eb;
+  color: #9ca3af;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.product-grid .cart-status {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* ---------- Search + filter bar ---------- */
+.search-input,
+.filter-bar input,
+.filter-bar select,
+.filter-bar button {
+  font-family: var(--text-font);
+  font-size: 15px;
+  border-radius: 12px;
+}
+
+.search-input:focus,
+.filter-bar input:focus,
+.filter-bar select:focus {
+  outline: none;
+  border-color: #818cf8;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.25);
+}
+
+.filter-bar .checkbox-label {
+  font-size: 15px;
+  color: #374151;
+}
+/* shown while the product is already in the cart */
+.detail-info .in-cart-note {
+  margin-top: 4px;
+  font-size: 15px;
+  color: #15803d;
+}

@@ -1,0 +1,469 @@
+﻿
+===== Program.cs =====
+
+using System.Text;
+using EcommerceApi.Data;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+
+var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
+
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(config.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddControllers();
+
+// same token rules as the shop backend
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = config["Jwt:Issuer"],
+            ValidateAudience = true,
+            ValidAudience = config["Jwt:Audience"],
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]!)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+    });
+builder.Services.AddAuthorization();
+
+var app = builder.Build();
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+
+app.Run();
+
+===== Data\AppDbContext.cs =====
+
+using System.Security.Claims;
+using EcommerceApi.Models;
+using Microsoft.EntityFrameworkCore;
+
+namespace EcommerceApi.Data
+{
+    public class AppDbContext : DbContext
+    {
+        private readonly IHttpContextAccessor? _http;
+
+        // _http is only used to record WHO deleted a product. It is optional so that
+        // EF tools (migrations) and code that runs without a web request still work.
+        public AppDbContext(
+            DbContextOptions<AppDbContext> options,
+            IHttpContextAccessor? httpContextAccessor = null)
+            : base(options)
+        {
+            _http = httpContextAccessor;
+        }
+
+        public DbSet<User> Users { get; set; }
+        public DbSet<Product> Products { get; set; }
+        public DbSet<CartItem> CartItems { get; set; }
+        public DbSet<LogEntry> LogEntries { get; set; }
+
+        public DbSet<Order> Orders { get; set; }
+        public DbSet<OrderItem> OrderItems { get; set; }
+
+        public DbSet<Review> Reviews { get; set; }
+        public DbSet<Coupon> Coupons { get; set; }
+        public DbSet<CouponRedemption> CouponRedemptions { get; set; }
+
+        public DbSet<WishlistItem> WishlistItems { get; set; }
+        public DbSet<RefreshToken> RefreshTokens { get; set; }
+        public DbSet<Address> Addresses => Set<Address>();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            // User email must be unique.
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.Email)
+                .IsUnique();
+
+            // Cart item relationship.
+            modelBuilder.Entity<CartItem>()
+                .HasOne(c => c.Product)
+                .WithMany()
+                .HasForeignKey(c => c.ProductId);
+
+            // Review configuration.
+            modelBuilder.Entity<Review>(e =>
+            {
+                // One review per user per product.
+                e.HasIndex(r => new { r.ProductId, r.UserId })
+                    .IsUnique();
+
+                e.HasOne(r => r.Product)
+                    .WithMany(p => p.Reviews)
+                    .HasForeignKey(r => r.ProductId);
+
+                e.HasOne(r => r.User)
+                    .WithMany()
+                    .HasForeignKey(r => r.UserId);
+            });
+
+            // Wishlist configuration.
+            modelBuilder.Entity<WishlistItem>(e =>
+            {
+                e.HasIndex(w => new { w.UserId, w.ProductId }).IsUnique();
+
+                e.HasOne(w => w.Product)
+                    .WithMany()
+                    .HasForeignKey(w => w.ProductId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                e.HasOne(w => w.User)
+                    .WithMany()
+                    .HasForeignKey(w => w.UserId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // Coupon configuration.
+            modelBuilder.Entity<Coupon>().HasIndex(c => c.Code).IsUnique();
+            modelBuilder.Entity<Coupon>().Property(c => c.Value).HasPrecision(18, 2);
+            modelBuilder.Entity<Coupon>().Property(c => c.MaxDiscount).HasPrecision(18, 2);
+            modelBuilder.Entity<Coupon>().Property(c => c.MinOrderAmount).HasPrecision(18, 2);
+
+            modelBuilder.Entity<CouponRedemption>()
+                .HasIndex(r => new { r.CouponId, r.UserId }).IsUnique();
+
+            modelBuilder.Entity<CouponRedemption>()
+                .HasOne(r => r.Coupon)
+                .WithMany()
+                .HasForeignKey(r => r.CouponId);
+
+            modelBuilder.Entity<CouponRedemption>()
+                .Property(r => r.DiscountAmount).HasPrecision(18, 2);
+
+            // Order configuration.
+            modelBuilder.Entity<Order>().HasIndex(o => o.RazorpayOrderId);
+            modelBuilder.Entity<Order>().Property(o => o.SubTotal).HasPrecision(18, 2);
+            modelBuilder.Entity<Order>().Property(o => o.DiscountAmount).HasPrecision(18, 2);
+
+              // Refresh token configuration.
+                modelBuilder.Entity<RefreshToken>(e =>
+                {
+                    // the token is looked up by its hash on every refresh
+                    e.HasIndex(t => t.TokenHash).IsUnique();
+
+                    e.HasOne(t => t.User)
+                        .WithMany()
+                        .HasForeignKey(t => t.UserId)
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            // ==========================================
+            // SOFT DELETE: PRODUCTS ONLY
+            // ==========================================
+
+            modelBuilder.Entity<Product>()
+                .HasQueryFilter(p => !p.IsDeleted);
+
+            // Hide reviews when their associated product is deleted.
+            // Reviews themselves do NOT have soft delete.
+            modelBuilder.Entity<Review>()
+                .HasQueryFilter(r => !r.Product!.IsDeleted);
+
+            // Hide cart and wishlist rows of deleted products.
+            modelBuilder.Entity<CartItem>()
+                .HasQueryFilter(c => !c.Product!.IsDeleted);
+
+            modelBuilder.Entity<WishlistItem>()
+                .HasQueryFilter(w => !w.Product!.IsDeleted);
+        }
+
+        // ==========================================
+        // SOFT DELETE: PRODUCTS ONLY
+        // Turns every Remove() of an ISoftDelete row (only Product) into an UPDATE.
+        // ==========================================
+
+        private void ApplySoftDelete()
+        {
+            // Who is deleting? The logged-in admin's email, or "system" outside a web request.
+            var user = _http?.HttpContext?.User;
+            var who = user?.FindFirstValue(ClaimTypes.Email)
+                      ?? user?.Identity?.Name
+                      ?? "system";
+
+            foreach (var entry in ChangeTracker.Entries<ISoftDelete>()
+                         .Where(e => e.State == EntityState.Deleted))
+            {
+                entry.State = EntityState.Modified;
+
+                entry.Entity.IsDeleted = true;
+                entry.Entity.DeletedAt = DateTime.UtcNow;
+                entry.Entity.DeletedBy = who;
+            }
+        }
+
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            ApplySoftDelete();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override Task<int> SaveChangesAsync(
+            bool acceptAllChangesOnSuccess,
+            CancellationToken cancellationToken = default)
+        {
+            ApplySoftDelete();
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+    }
+}
+
+===== Controllers\ReviewController.cs =====
+
+using System.Security.Claims;
+using EcommerceApi.Data;
+using EcommerceApi.DTOs;
+using EcommerceApi.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace EcommerceApi.Controllers
+{
+    [ApiController]
+    [Route("api/[controller]")]
+    [Authorize]
+    public class ReviewController : ControllerBase
+    {
+        private readonly AppDbContext _db;
+        public ReviewController(AppDbContext db) => _db = db;
+
+        private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        // True if this user has a PAID order containing this product
+        private Task<bool> HasPurchasedAsync(int userId, int productId) =>
+            _db.OrderItems.AnyAsync(oi => oi.ProductId == productId &&
+                _db.Orders.Any(o => o.Id == oi.OrderId && o.UserId == userId && o.Status == "Paid"));
+
+        // GET /api/review/product/5?pageNumber=1&pageSize=5
+        [HttpGet("product/{productId:int}")]
+        public async Task<IActionResult> GetForProduct(int productId,
+            [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 5)
+        {
+            pageNumber = Math.Max(1, pageNumber);
+            pageSize = Math.Clamp(pageSize, 1, 20);
+            var userId = CurrentUserId;
+
+            if (!await _db.Products.AnyAsync(p => p.Id == productId))
+                return NotFound(new { message = "Product not found." });
+
+            var query = _db.Reviews.Where(r => r.ProductId == productId && !r.IsHidden && !r.IsDeleted);
+
+            // one grouped query gives the count, the average and the 1-5 star breakdown
+            var counts = await query.GroupBy(r => r.Rating)
+                .Select(g => new { Rating = g.Key, Count = g.Count() })
+                .ToListAsync();
+
+            var breakdown = new int[5];
+            foreach (var c in counts) breakdown[c.Rating - 1] = c.Count;
+            var total = breakdown.Sum();
+            var average = total == 0 ? 0 : Math.Round(counts.Sum(c => c.Rating * c.Count) / (double)total, 1);
+
+            var items = await query
+                .OrderByDescending(r => r.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .Select(r => new ReviewResponseDto
+                {
+                    Id = r.Id,
+                    Rating = r.Rating,
+                    Comment = r.Comment,
+                    UserName = r.User!.FullName,
+                    CreatedAt = r.CreatedAt,
+                    IsMine = r.UserId == userId
+                })
+                .ToListAsync();
+
+            var mine = await query.Where(r => r.UserId == userId)
+                .Select(r => new ReviewResponseDto
+                {
+                    Id = r.Id,
+                    Rating = r.Rating,
+                    Comment = r.Comment,
+                    UserName = r.User!.FullName,
+                    CreatedAt = r.CreatedAt,
+                    IsMine = true
+                })
+                .FirstOrDefaultAsync();
+
+            var canReview = mine == null && await HasPurchasedAsync(userId, productId);
+
+            return Ok(new ProductReviewsDto
+            {
+                Summary = new ReviewSummaryDto { Average = average, Count = total, Breakdown = breakdown },
+                Reviews = new PagedResultDto<ReviewResponseDto>
+                {
+                    Items = items,
+                    TotalCount = total,
+                    PageNumber = pageNumber,
+                    PageSize = pageSize,
+                    TotalPages = (int)Math.Ceiling(total / (double)pageSize)
+                },
+                CanReview = canReview,
+                MyReview = mine
+            });
+        }
+
+        // POST /api/review
+        [HttpPost]
+        public async Task<IActionResult> Create(CreateReviewDto dto)
+        {
+            var userId = CurrentUserId;
+
+            if (!await _db.Products.AnyAsync(p => p.Id == dto.ProductId))
+                return NotFound(new { message = "Product not found." });
+
+            if (!await HasPurchasedAsync(userId, dto.ProductId))
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    new { message = "You can only review products you have purchased." });
+
+            if (await _db.Reviews.AnyAsync(r => r.ProductId == dto.ProductId && r.UserId == userId))
+                return Conflict(new { message = "You have already reviewed this product." });
+
+            var review = new Review
+            {
+                ProductId = dto.ProductId,
+                UserId = userId,                      // from the token, never from the body
+                Rating = dto.Rating,
+                Comment = dto.Comment.Trim()
+            };
+            _db.Reviews.Add(review);
+
+            try { await _db.SaveChangesAsync(); }
+            catch (DbUpdateException)                 // two quick clicks: the unique index catches the second
+            {
+                return Conflict(new { message = "You have already reviewed this product." });
+            }
+
+            return Ok(new { message = "Review added.", id = review.Id });
+        }
+
+        // PUT /api/review/5
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> Update(int id, UpdateReviewDto dto)
+        {
+            var review = await _db.Reviews.FirstOrDefaultAsync(r => r.Id == id);
+            if (review == null) return NotFound(new { message = "Review not found." });
+            if (review.UserId != CurrentUserId)
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = "You can only edit your own review." });
+
+            review.Rating = dto.Rating;
+            review.Comment = dto.Comment.Trim();
+            review.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            return Ok(new { message = "Review updated." });
+        }
+
+        // DELETE /api/review/5   (the owner, or an Admin moderating)
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var review = await _db.Reviews.FirstOrDefaultAsync(r => r.Id == id);
+            if (review == null) return NotFound(new { message = "Review not found." });
+            if (review.UserId != CurrentUserId && !User.IsInRole("Admin"))
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = "Not allowed." });
+
+            _db.Reviews.Remove(review);
+            await _db.SaveChangesAsync();
+            return Ok(new { message = "Review deleted." });
+        }
+    }
+}
+
+===== Models\Review.cs =====
+
+namespace EcommerceApi.Models
+{
+    public class Review
+    {
+        public int Id { get; set; }
+
+        public int ProductId { get; set; }
+        public Product? Product { get; set; }
+
+        public int UserId { get; set; }
+        public User? User { get; set; }
+
+        public int Rating { get; set; }                        // 1 to 5
+        public string Comment { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime? UpdatedAt { get; set; }
+
+        // These columns already exist in the shared database (the reviewer app manages them).
+        public bool IsHidden { get; set; }     // true = waiting for approval, hidden from the shop
+        public bool IsDeleted { get; set; }    // true = removed by the reviewer app
+    }
+}
+
+===== DTos\ReviewDto.cs =====
+
+using System.ComponentModel.DataAnnotations;
+
+namespace EcommerceApi.DTOs
+{
+    public class CreateReviewDto
+    {
+        public int ProductId { get; set; }
+        [Range(1, 5)] public int Rating { get; set; }
+        [MaxLength(1000)] public string Comment { get; set; } = string.Empty;
+    }
+
+    public class UpdateReviewDto
+    {
+        [Range(1, 5)] public int Rating { get; set; }
+        [MaxLength(1000)] public string Comment { get; set; } = string.Empty;
+    }
+
+    public class ReviewResponseDto
+    {
+        public int Id { get; set; }
+        public int Rating { get; set; }
+        public string Comment { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
+        public bool IsMine { get; set; }
+    }
+
+    public class ReviewSummaryDto
+    {
+        public double Average { get; set; }
+        public int Count { get; set; }
+        public int[] Breakdown { get; set; } = new int[5];     // index 0 = 1 star ... index 4 = 5 stars
+    }
+
+    public class ProductReviewsDto
+    {
+        public ReviewSummaryDto Summary { get; set; } = new();
+        public PagedResultDto<ReviewResponseDto> Reviews { get; set; } = new();
+        public bool CanReview { get; set; }
+        public ReviewResponseDto? MyReview { get; set; }
+    }
+}
+
+===== DTos\PagedResultDto.cs =====
+
+namespace EcommerceApi.DTOs
+{
+    public class PagedResultDto<T>
+    {
+        public List<T> Items { get; set; } = new();
+        public int TotalCount { get; set; }
+        public int PageNumber { get; set; }
+        public int PageSize { get; set; }
+        public int TotalPages { get; set; }
+    }
+}

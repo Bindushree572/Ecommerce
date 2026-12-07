@@ -1,0 +1,28 @@
+﻿# .NET build output
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Node
+node_modules/
+dist/
+
+# Secrets and local settings (passwords, Razorpay keys, JWT key)
+**/appsettings.json
+**/appsettings.*.json
+.env
+.env.*
+
+# OS and editor
+Thumbs.db
+.DS_Store
+.vscode/
+
+# logs and old git backup
+**/Logs/
+.git-backup-abhishek/
+
+# keep the safe example settings files
+!**/appsettings.example.json
